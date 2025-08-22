@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flask Blog</title>
+    <!-- CSS dependencies -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css" rel="stylesheet">
+    <!-- Custom styles -->
+    <style>
+        .comment-section { margin-top: 2rem; }
+        .comment { 
+            padding: 1rem; 
+            margin-bottom: 1rem; 
+            background-color: #f8f9fa; 
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .comment-meta { 
+            font-size: 0.875rem; 
+            color: #6c757d; 
+            margin-bottom: 0.5rem; 
+        }
+        .comment-content {
+            word-break: break-word;
+        }
+        .invalid-feedback {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('main.index') }}">Flask Blog</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('main.index') }}">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('main.posts') }}">Posts</a>
+                    </li>
+                    {% if session.get('user_id') %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('main.create_post') }}">Create Post</a>
+                    </li>
+                    {% endif %}
+                </ul>
+                <ul class="navbar-nav">
+                    {% if session.get('user_id') %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.logout') }}">Logout</a>
+                        </li>
+                    {% else %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.signup') }}">Sign Up</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.login') }}">Login</a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container mt-4">
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        
+        <!-- Page Content -->
+        {% block content %}{% endblock %}
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+
+    <script>
+        $(document).ready(function() {
+            // Initialize Toastr
+            toastr.options = {
+                closeButton: true,
+                progressBar: true,
+                positionClass: "toast-top-right",
+                timeOut: 3000,
+                extendedTimeOut: 1000,
+                preventDuplicates: true
+            };
+
+            // Handle comment form submission
+            $(document).on('submit', '.comment-form', function(e) {
+                e.preventDefault();
+                var form = $(this);
+                var content = form.find('textarea[name="content"]').val().trim();
+                
+                if (!content) {
+                    toastr.error('Comment cannot be empty');
+                    return false;
+                }
+
+                // Check if user is logged in (using a data attribute instead of Jinja)
+                if (!form.data('user-logged-in')) {
+                    toastr.warning('Please login to comment');
+                    setTimeout(function() {
+                        window.location.href = "/login"; // Use direct URL instead of url_for
+                    }, 1500);
+                    return false;
+                }
+
+                $.ajax({
+                    url: form.attr('action'),
+                    method: 'POST',
+                    data: form.serialize(),
+                    success: function(response) {
+                        if (response.message) {
+                            toastr.success(response.message);
+                            setTimeout(function() {
+                                location.reload();
+                            }, 1000);
+                        } else {
+                            toastr.error('Unexpected response from server');
+                        }
+                    },
+                    error: function(xhr) {
+                        if (xhr.status === 401) {
+                            toastr.error('Please login to comment');
+                            setTimeout(function() {
+                                window.location.href = "/login";
+                            }, 1500);
+                        } else {
+                            var errorMessage = xhr.responseJSON && xhr.responseJSON.message 
+                                ? xhr.responseJSON.message 
+                                : 'Error adding comment';
+                            toastr.error(errorMessage);
+                        }
+                    }
+                });
+            });
+
+            // Form validation
+            $('form:not(.comment-form)').on('submit', function(e) {
+                var $form = $(this);
+                var valid = true;
+
+                $form.find('[required]').each(function() {
+                    var $field = $(this);
+                    if (!$field.val().trim()) {
+                        valid = false;
+                        $field.addClass('is-invalid');
+                        if (!$field.next('.invalid-feedback').length) {
+                            $field.after('<div class="invalid-feedback">This field is required</div>');
+                        }
+                    } else {
+                        $field.removeClass('is-invalid');
+                        $field.next('.invalid-feedback').remove();
+                    }
+                });
+
+                if (!valid) {
+                    e.preventDefault();
+                    toastr.error('Please fill in all required fields');
+                    
+                    // Scroll to first error
+                    $('html, body').animate({
+                        scrollTop: $('.is-invalid').first().offset().top - 100
+                    }, 500);
+                }
+            });
+
+            // Clear validation on input
+            $(document).on('input', 'form input, form textarea', function() {
+                var $field = $(this);
+                if ($field.val().trim()) {
+                    $field.removeClass('is-invalid');
+                    $field.next('.invalid-feedback').remove();
+                }
+            });
+        });
+    </script>
+</body>
+</html>

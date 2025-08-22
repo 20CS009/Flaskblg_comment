@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+    <div class="jumbotron bg-light p-5 rounded">
+        <h1 class="display-4">Welcome to Flask Blog</h1>
+        <p class="lead">Share your thoughts and connect with others.</p>
+        {% if not session.get('user_id') %}
+            <hr class="my-4">
+            <p>Please login or sign up to create posts and comments.</p>
+            <a class="btn btn-primary btn-lg" href="{{ url_for('auth.login') }}" role="button">Login</a>
+            <a class="btn btn-secondary btn-lg" href="{{ url_for('auth.signup') }}" role="button">Sign Up</a>
+        {% endif %}
+    </div>
+
+    <div class="row mt-4">
+        {% for post in posts %}
+        <div class="col-md-6 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">{{ post.title }}</h5>
+                    <p class="card-text">{{ post.content[:200] }}...</p>
+                    <a href="{{ url_for('main.post_detail', post_id=post.id) }}" class="btn btn-primary">Read More</a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
